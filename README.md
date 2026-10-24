@@ -3,8 +3,6 @@
 An offline-first mobile app for a small rent-a-car business. It tracks each car's daily trips,
 earnings and expenses, plus month-end maintenance, and shows the net profit per day and per month.
 
-The Flutter source is in `RoadLedger_MVP_Flutter.zip`.
-
 ## What it does
 
 - **Business profile**: business name, owner and currency (BDT by default, shown as ৳)
@@ -44,7 +42,6 @@ lib/
 Needs Flutter 3.22+.
 
 ```bash
-# unzip RoadLedger_MVP_Flutter.zip, then inside RoadLedger/
 flutter pub get
 flutter create .        # adds android/ios folders if missing
 dart run build_runner build   # generates the Hive adapters
