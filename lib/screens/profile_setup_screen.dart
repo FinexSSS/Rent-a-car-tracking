@@ -42,7 +42,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 decoration: const InputDecoration(labelText: 'Currency'),
                 items: const [
                   DropdownMenuItem(value: 'BDT', child: Text('BDT (৳)')),
-                  DropdownMenuItem(value: 'USD', child: Text('USD ($)')),
+                  DropdownMenuItem(value: 'USD', child: Text('USD (\$)')),
                   DropdownMenuItem(value: 'EUR', child: Text('EUR (€)')),
                 ],
                 onChanged: (v) => setState(() => _currency = v ?? 'BDT'),
