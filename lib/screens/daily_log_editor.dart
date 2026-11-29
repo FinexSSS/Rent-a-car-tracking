@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
-import '../models/models.dart';
 
+import '../models/models.dart';
+import '../widgets/line_items_editor.dart';
+
+const expensePresets = ['Gas', 'Toll', 'Driver', 'Parking', 'Food', 'Wash', 'Other'];
+const earningPresets = ['Base fare', 'Extra hours', 'Night charge', 'Waiting', 'Other'];
+
+/// Adds or edits one car's entry for one day. Works on copies, so leaving without
+/// saving changes nothing.
 class DailyLogEditor extends StatefulWidget {
   final Car car;
   final DailyLog? existing;
-  const DailyLogEditor({super.key, required this.car, this.existing});
+  final DateTime? initialDate;
+
+  const DailyLogEditor({super.key, required this.car, this.existing, this.initialDate});
 
   @override
   State<DailyLogEditor> createState() => _DailyLogEditorState();
@@ -14,203 +24,194 @@ class DailyLogEditor extends StatefulWidget {
 
 class _DailyLogEditorState extends State<DailyLogEditor> {
   late DateTime _date;
-  final _from = TextEditingController();
-  final _to = TextEditingController();
-  List<LineItem> _expenses = [];
-  List<LineItem> _earnings = [];
+  late final TextEditingController _from;
+  late final TextEditingController _to;
+  late final List<Line> _expenses;
+  late final List<Line> _earnings;
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
-    _date = e?.date ?? DateTime.now();
-    _from.text = e?.routeFrom ?? '';
-    _to.text = e?.routeTo ?? '';
-    _expenses = List.from(e?.expenses ?? [LineItem(category: 'Gas', amountMinor: 0)]);
-    _earnings = List.from(e?.earnings ?? [LineItem(category: 'Base Fare', amountMinor: 0)]);
+    _date = e?.date ?? widget.initialDate ?? DateTime.now();
+    _from = TextEditingController(text: e?.routeFrom ?? '');
+    _to = TextEditingController(text: e?.routeTo ?? '');
+    Line copy(LineItem i) => Line(category: i.category, label: i.label, amountMinor: i.amountMinor);
+    _expenses = e == null ? [Line(category: 'Gas')] : e.expenses.map(copy).toList();
+    _earnings = e == null ? [Line(category: 'Base fare')] : e.earnings.map(copy).toList();
   }
 
   @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    super.dispose();
+  }
+
+  int _sum(List<Line> lines) => lines.fold(0, (total, l) => total + l.amountMinor);
+
+  @override
   Widget build(BuildContext context) {
-    final totalExp = _expenses.fold<int>(0, (p, e) => p + e.amountMinor);
-    final totalEarn = _earnings.fold<int>(0, (p, e) => p + e.amountMinor);
-    final net = totalEarn - totalExp;
+    final totalExpenses = _sum(_expenses);
+    final totalEarnings = _sum(_earnings);
+    final net = totalEarnings - totalExpenses;
+    final theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(title: Text(widget.existing == null ? 'Add Daily Entry' : 'Edit Daily Entry')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text("Date: "),
-                TextButton(
-                  onPressed: () async {
-                    final d = await showDatePicker(
-                      context: context,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2100),
-                      initialDate: _date,
-                    );
-                    if (d != null) setState(() => _date = d);
-                  },
-                  child: Text(_date.toLocal().toString().split(' ').first),
-                ),
-              ],
+      appBar: AppBar(
+        title: Text(widget.existing == null ? 'New entry' : 'Edit entry'),
+        actions: [
+          if (widget.existing != null)
+            IconButton(
+              tooltip: 'Delete this entry',
+              onPressed: _delete,
+              icon: const Icon(Icons.delete_outline),
             ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(widget.car.name, style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.event),
+              label: Text(DateFormat('EEE, d MMM yyyy').format(_date)),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _from,
-              decoration: const InputDecoration(labelText: 'From (Location)'),
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'From', prefixIcon: Icon(Icons.trip_origin)),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _to,
-              decoration: const InputDecoration(labelText: 'To (Location)'),
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'To', prefixIcon: Icon(Icons.place_outlined)),
+            ),
+            const SizedBox(height: 24),
+            _sectionTitle('Earnings', money(totalEarnings)),
+            LineItemsEditor(
+              lines: _earnings,
+              presets: earningPresets,
+              addLabel: 'Add earning',
+              onChanged: () => setState(() {}),
             ),
             const SizedBox(height: 16),
-            Text('Expenses', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            ..._expenses.asMap().entries.map((e) => _lineItemRow(
-              index: e.key, isExpense: true, item: e.value)),
-            TextButton.icon(
-              onPressed: () => setState(() => _expenses.add(LineItem(category: 'Other', amountMinor: 0))),
-              icon: const Icon(Icons.add),
-              label: const Text('Add Expense'),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text("Total: ${(totalExp/100).toStringAsFixed(2)}"),
-            ),
-            const SizedBox(height: 16),
-            Text('Earnings', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            ..._earnings.asMap().entries.map((e) => _lineItemRow(
-              index: e.key, isExpense: false, item: e.value)),
-            TextButton.icon(
-              onPressed: () => setState(() => _earnings.add(LineItem(category: 'Extra', amountMinor: 0))),
-              icon: const Icon(Icons.add),
-              label: const Text('Add Earning'),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text("Total: ${(totalEarn/100).toString().padRight(4, '0')}"),
+            _sectionTitle('Expenses', money(totalExpenses)),
+            LineItemsEditor(
+              lines: _expenses,
+              presets: expensePresets,
+              addLabel: 'Add expense',
+              onChanged: () => setState(() {}),
             ),
             const Divider(height: 32),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Net'),
-                Text((net/100).toStringAsFixed(2),
-                  style: TextStyle(color: net >= 0 ? Colors.green : Colors.red)),
+                Text('Net for the day', style: theme.textTheme.titleMedium),
+                Text(
+                  signedMoney(net),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: net >= 0 ? Colors.green.shade700 : theme.colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _save,
-              child: const Text('Save'),
-            )
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _save, child: const Text('Save')),
           ],
         ),
       ),
     );
   }
 
-  Widget _lineItemRow({required int index, required bool isExpense, required LineItem item}) {
-    final catController = TextEditingController(text: item.category);
-    final amtController = TextEditingController(text: (item.amountMinor/100).toStringAsFixed(2));
-    final labelController = TextEditingController(text: item.label ?? '');
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 110,
-            child: TextField(
-              controller: catController,
-              decoration: const InputDecoration(labelText: 'Category'),
-              onChanged: (v) => item.category = v,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: labelController,
-              decoration: const InputDecoration(labelText: 'Label (optional)'),
-              onChanged: (v) => item.label = v.isEmpty ? null : v,
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 110,
-            child: TextField(
-              controller: amtController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Amount'),
-              onChanged: (v) {
-                final parsed = double.tryParse(v.replaceAll(',', '')) ?? 0.0;
-                item.amountMinor = (parsed * 100).round();
-                setState(() {});
-              },
-            ),
-          ),
-          IconButton(
-            onPressed: () {
-              setState(() {
-                if (isExpense) {
-                  _expenses.removeAt(index);
-                } else {
-                  _earnings.removeAt(index);
-                }
-              });
-            },
-            icon: const Icon(Icons.delete_outline),
-          )
-        ],
-      ),
+  Widget _sectionTitle(String title, String total) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Text(total, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ),
+      );
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate: _date,
     );
+    if (picked != null) setState(() => _date = picked);
   }
 
+  List<LineItem> _toItems(List<Line> lines) => [
+        for (final l in lines)
+          if (l.amountMinor != 0 || l.label != null)
+            LineItem(category: l.category, label: l.label, amountMinor: l.amountMinor),
+      ];
+
   void _save() {
+    final messenger = ScaffoldMessenger.of(context);
     if (_from.text.trim().isEmpty || _to.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Route fields are required'))
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('Enter where the trip started and ended.')));
       return;
     }
     final logs = Hive.box<DailyLog>('logs');
-    final exists = logs.values.any((l) =>
-      l.carId == widget.car.id &&
-      l.date.year == _date.year &&
-      l.date.month == _date.month &&
-      l.date.day == _date.day &&
-      (widget.existing == null || l.key != widget.existing!.key));
-    if (exists) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('A log for this date already exists.'))
-      );
+    final duplicate = logs.values.any((l) =>
+        l.carId == widget.car.id &&
+        DateUtils.isSameDay(l.date, _date) &&
+        (widget.existing == null || l.key != widget.existing!.key));
+    if (duplicate) {
+      messenger.showSnackBar(const SnackBar(content: Text('This car already has an entry for that day.')));
       return;
     }
-    if (widget.existing == null) {
+    final expenses = _toItems(_expenses);
+    final earnings = _toItems(_earnings);
+    final existing = widget.existing;
+    if (existing == null) {
       final log = DailyLog(
         id: const Uuid().v4(),
         carId: widget.car.id,
-        date: _date,
+        date: DateUtils.dateOnly(_date),
         routeFrom: _from.text.trim(),
         routeTo: _to.text.trim(),
-        expenses: _expenses,
-        earnings: _earnings,
+        expenses: expenses,
+        earnings: earnings,
       );
       logs.put(log.id, log);
     } else {
-      widget.existing!
-        ..date = _date
+      existing
+        ..date = DateUtils.dateOnly(_date)
         ..routeFrom = _from.text.trim()
         ..routeTo = _to.text.trim()
-        ..expenses = _expenses
-        ..earnings = _earnings
+        ..expenses = expenses
+        ..earnings = earnings
         ..save();
     }
     Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this entry?'),
+        content: Text('The ${DateFormat('d MMM').format(_date)} entry for ${widget.car.name} will be removed.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.existing!.delete();
+    if (mounted) Navigator.pop(context);
   }
 }
