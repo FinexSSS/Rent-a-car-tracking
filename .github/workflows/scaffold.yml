@@ -1,0 +1,26 @@
+name: Scaffold platforms
+
+# One-off helper: generates the Android and web platform folders with `flutter create`
+# and uploads them, so they can be committed.
+on:
+  workflow_dispatch:
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=android,web --org com.finexsss --project-name road_ledger .
+      - run: rm -f test/widget_test.dart
+      - uses: actions/upload-artifact@v7
+        with:
+          name: platforms
+          path: |
+            android/
+            web/
+            .metadata
+            analysis_options.yaml
+          include-hidden-files: true
