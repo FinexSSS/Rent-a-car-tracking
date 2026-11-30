@@ -3,8 +3,11 @@ import 'package:hive/hive.dart';
 import '../models/profile.dart';
 import 'car_list_screen.dart';
 
+/// First-run business profile; with [existing], edits it instead.
 class ProfileSetupScreen extends StatefulWidget {
-  const ProfileSetupScreen({super.key});
+  final Profile? existing;
+
+  const ProfileSetupScreen({super.key, this.existing});
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -12,14 +15,21 @@ class ProfileSetupScreen extends StatefulWidget {
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _business = TextEditingController();
-  final _owner = TextEditingController();
-  String _currency = 'BDT';
+  late final _business = TextEditingController(text: widget.existing?.businessName ?? '');
+  late final _owner = TextEditingController(text: widget.existing?.ownerName ?? '');
+  late String _currency = widget.existing?.currency ?? 'BDT';
+
+  @override
+  void dispose() {
+    _business.dispose();
+    _owner.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Profile')),
+      appBar: AppBar(title: Text(widget.existing == null ? 'Set up your business' : 'Business profile')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -38,7 +48,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: _currency,
+                initialValue: _currency,
                 decoration: const InputDecoration(labelText: 'Currency'),
                 items: const [
                   DropdownMenuItem(value: 'BDT', child: Text('BDT (৳)')),
@@ -50,19 +60,28 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               const Spacer(),
               FilledButton.tonal(
                 onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    final box = Hive.box<Profile>('profileBox');
-                    box.put('profile', Profile(
-                      businessName: _business.text.trim(),
-                      ownerName: _owner.text.trim().isEmpty ? null : _owner.text.trim(),
-                      currency: _currency,
-                    ));
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const CarListScreen())
-                    );
+                  if (!_formKey.currentState!.validate()) return;
+                  final owner = _owner.text.trim().isEmpty ? null : _owner.text.trim();
+                  final existing = widget.existing;
+                  if (existing != null) {
+                    existing
+                      ..businessName = _business.text.trim()
+                      ..ownerName = owner
+                      ..currency = _currency
+                      ..save();
+                    Navigator.of(context).pop();
+                    return;
                   }
+                  Hive.box<Profile>('profileBox').put('profile', Profile(
+                    businessName: _business.text.trim(),
+                    ownerName: owner,
+                    currency: _currency,
+                  ));
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const CarListScreen())
+                  );
                 },
-                child: const Text('Save & Continue'),
+                child: Text(widget.existing == null ? 'Save and continue' : 'Save'),
               )
             ],
           ),

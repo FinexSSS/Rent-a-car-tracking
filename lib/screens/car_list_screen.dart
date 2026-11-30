@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/models.dart';
+import 'archived_cars_screen.dart';
+import 'backup_screen.dart';
 import 'car_screen.dart';
+import 'overview_screen.dart';
+import 'profile_setup_screen.dart';
 
 class CarListScreen extends StatelessWidget {
   const CarListScreen({super.key});
@@ -10,13 +14,40 @@ class CarListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Your Cars')),
+      appBar: AppBar(
+        title: ValueListenableBuilder(
+          valueListenable: Hive.box<Profile>('profileBox').listenable(),
+          builder: (context, _, __) => Text(currentProfile()?.businessName ?? 'Your cars'),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Business overview',
+            icon: const Icon(Icons.insights),
+            onPressed: () => _open(context, const OverviewScreen()),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) => _open(
+              context,
+              switch (v) {
+                'archived' => const ArchivedCarsScreen(),
+                'profile' => ProfileSetupScreen(existing: currentProfile()),
+                _ => const BackupScreen(),
+              },
+            ),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'archived', child: Text('Archived cars')),
+              PopupMenuItem(value: 'profile', child: Text('Business profile')),
+              PopupMenuItem(value: 'backup', child: Text('Backup and restore')),
+            ],
+          ),
+        ],
+      ),
       body: ValueListenableBuilder(
         valueListenable: Hive.box<Car>('cars').listenable(),
         builder: (context, Box<Car> box, _) {
           final cars = box.values.where((c) => !c.archived).toList();
           if (cars.isEmpty) {
-            return const Center(child: Text('No cars yet. Add your first car.'));
+            return const Center(child: Text('No cars yet. Tap "Car" to add your first one.'));
           }
           return ListView.separated(
             itemCount: cars.length,
@@ -24,7 +55,7 @@ class CarListScreen extends StatelessWidget {
             itemBuilder: (context, i) {
               final c = cars[i];
               return ListTile(
-                title: Text("${c.name} • ${c.type}"),
+                title: Text('${c.name} · ${c.type}'),
                 subtitle: Text(c.numberPlate),
                 onTap: () {
                   Navigator.of(context).push(
@@ -36,6 +67,13 @@ class CarListScreen extends StatelessWidget {
                     if (v == 'archive') {
                       c.archived = true;
                       c.save();
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text('${c.name} archived'),
+                        action: SnackBarAction(label: 'Undo', onPressed: () {
+                          c.archived = false;
+                          c.save();
+                        }),
+                      ));
                     } else if (v == 'edit') {
                       _showAddCarSheet(context, initial: c);
                     }
@@ -50,12 +88,16 @@ class CarListScreen extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddCarSheet(context),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Car'),
       ),
     );
   }
+
+  void _open(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _showAddCarSheet(BuildContext context, {Car? initial}) async {
     final name = TextEditingController(text: initial?.name ?? '');

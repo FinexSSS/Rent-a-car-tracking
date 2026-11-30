@@ -1,64 +1,78 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 
+/// Earnings, expenses, maintenance and net profit for one car in one month.
 class MonthlySummaryScreen extends StatelessWidget {
   final Car car;
-  final String monthKey;
-  const MonthlySummaryScreen({super.key, required this.car, required this.monthKey});
+  final String month;
+
+  const MonthlySummaryScreen({super.key, required this.car, required this.month});
 
   @override
   Widget build(BuildContext context) {
-    final logs = Hive.box<DailyLog>('logs').values
-      .where((l) => l.carId == car.id && l.monthKey == monthKey).toList();
-    final totalExp = logs.fold<int>(0, (p, e) => p + e.totalExpensesMinor);
-    final totalEarn = logs.fold<int>(0, (p, e) => p + e.totalEarningsMinor);
-    final net = totalEarn - totalExp;
+    final logs = logsFor(Hive.box<DailyLog>('logs').values, car.id, month);
+    final totals = monthTotals(
+      logs,
+      maintenanceFor(Hive.box<Maintenance>('maint').values, car.id, month),
+    );
+    final theme = Theme.of(context);
+    final netColor = totals.net >= 0 ? Colors.green.shade700 : theme.colorScheme.error;
 
-    return Padding(
+    return ListView(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text("Month: $monthKey", style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          _kpi("Days Logged", logs.length.toString()),
-          _kpi("Total Earnings", (totalEarn/100).toStringAsFixed(2)),
-          _kpi("Total Expenses", (totalExp/100).toStringAsFixed(2)),
-          _kpi("Net Earning", (net/100).toStringAsFixed(2), color: net>=0?Colors.green:Colors.red),
-          const SizedBox(height: 12),
-          const Text("Daily Nets:"),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView.separated(
-              itemCount: logs.length,
-              separatorBuilder: (_, __) => const Divider(height: 0),
-              itemBuilder: (context, i) {
-                final l = logs[i];
-                final n = l.net/100.0;
-                return ListTile(
-                  title: Text(l.date.toLocal().toString().split(' ').first),
-                  trailing: Text((n>=0?'+':'') + n.toStringAsFixed(2),
-                    style: TextStyle(color: n>=0?Colors.green:Colors.red)),
-                );
-              },
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Net profit', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 4),
+                Text(
+                  signedMoney(totals.net),
+                  style: theme.textTheme.headlineMedium?.copyWith(color: netColor, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                Text('${totals.days} day${totals.days == 1 ? '' : 's'} logged',
+                    style: theme.textTheme.bodySmall),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        _row('Earnings', money(totals.earnings)),
+        _row('Trip expenses', money(-totals.expenses)),
+        _row('Maintenance', money(-totals.maintenance)),
+        const Divider(height: 24),
+        Text('Day by day', style: theme.textTheme.titleMedium),
+        if (logs.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('No entries this month.'),
+          ),
+        for (final log in logs)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(DateFormat('EEE, d MMM').format(log.date)),
+            subtitle: Text('${log.routeFrom} → ${log.routeTo}'),
+            trailing: Text(
+              signedMoney(log.net),
+              style: TextStyle(color: log.net >= 0 ? Colors.green.shade700 : theme.colorScheme.error),
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _kpi(String label, String value, {Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
-        ],
-      ),
-    );
-  }
+  Widget _row(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [Text(label), Text(value, style: const TextStyle(fontWeight: FontWeight.w600))],
+        ),
+      );
 }
