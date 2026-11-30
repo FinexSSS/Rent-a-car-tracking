@@ -3,16 +3,24 @@
 An offline-first mobile app for a small rent-a-car business. It tracks each car's daily trips,
 earnings and expenses, plus month-end maintenance, and shows the net profit per day and per month.
 
+**Try it:** https://finexsss.github.io/Rent-a-car-tracking/ (the web build; data stays in your
+browser)
+
 ## What it does
 
-- **Business profile**: business name, owner and currency (BDT by default, shown as ৳)
-- **Cars**: add, edit and archive cars with name, type and number plate
-- **Daily log**: one entry per car per day, with route (from → to), expense lines (gas, toll,
-  driver, parking…) and earning lines; totals and net update live
-- **Monthly summary**: days logged, total earnings, total expenses and net, with a daily net list
-  in green or red
-- **Maintenance**: month-end costs per car (tyres, suspension, oil, battery, service…)
-- Light and dark Material 3 themes
+- **Cars**: add, edit and archive cars (name, type, number plate); archived cars keep their
+  records and can be restored
+- **Daily entries**: one per car per day, with the route and itemised earnings and expenses;
+  the day's net updates as you type, and an entry can be edited or deleted
+- **Any month**: step back through previous months for every car
+- **Monthly summary**: earnings, trip expenses, month-end maintenance and **net profit**
+  (maintenance is included), with a day-by-day list
+- **Maintenance**: month-end costs per car (service, oil, tyres, battery, brakes…)
+- **Business overview**: all cars in one month, ranked by profit, and the month copied as CSV for
+  a spreadsheet
+- **Backup and restore**: everything stays on the phone with no account or server, so the whole
+  ledger can be copied out as text and restored on a new phone
+- Money in the business's currency (৳ BDT by default, also $ and €); light and dark themes
 
 ## How it's built
 
@@ -39,12 +47,16 @@ lib/
 
 ## Run it
 
-Needs Flutter 3.22+.
+Needs Flutter (stable).
 
 ```bash
 flutter pub get
-flutter create .        # adds android/ios folders if missing
-dart run build_runner build   # generates the Hive adapters
-flutter run
-flutter build apk --release   # Android APK
+dart run build_runner build --delete-conflicting-outputs   # generates the Hive adapters
+flutter run                                                # Android or Chrome
+flutter test
+flutter build apk --release
 ```
+
+CI analyzes and tests every push, including a widget test that sets up a business, adds a car
+and logs a day on a 360×760 phone screen (Flutter fails the test on any layout overflow). Pushes
+to `main` deploy the web build to GitHub Pages and build a release APK as a workflow artifact.
