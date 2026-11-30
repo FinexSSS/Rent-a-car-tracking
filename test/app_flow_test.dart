@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,26 +10,18 @@ import 'package:road_ledger/models/models.dart';
 /// day and check the profit. Flutter fails the test on any layout overflow, so this
 /// also guards the mobile layout.
 void main() {
-  late Directory dir;
-
+  // In-memory boxes: real file I/O inside a widget test's fake clock never completes.
   setUpAll(() async {
-    dir = await Directory.systemTemp.createTemp('roadledger_test');
-    Hive.init(dir.path);
     Hive.registerAdapter(ProfileAdapter());
     Hive.registerAdapter(CarAdapter());
     Hive.registerAdapter(DailyLogAdapter());
     Hive.registerAdapter(LineItemAdapter());
     Hive.registerAdapter(MaintenanceItemAdapter());
     Hive.registerAdapter(MaintenanceAdapter());
-    await Hive.openBox<Profile>('profileBox');
-    await Hive.openBox<Car>('cars');
-    await Hive.openBox<DailyLog>('logs');
-    await Hive.openBox<Maintenance>('maint');
-  });
-
-  tearDownAll(() async {
-    await Hive.close();
-    await dir.delete(recursive: true);
+    await Hive.openBox<Profile>('profileBox', bytes: Uint8List(0));
+    await Hive.openBox<Car>('cars', bytes: Uint8List(0));
+    await Hive.openBox<DailyLog>('logs', bytes: Uint8List(0));
+    await Hive.openBox<Maintenance>('maint', bytes: Uint8List(0));
   });
 
   /// Taps a text, first scrolling the screen's list if the item has not been built yet.
@@ -89,5 +81,5 @@ void main() {
 
     // Saved for real.
     expect(Hive.box<DailyLog>('logs').values.single.net, 380000);
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
