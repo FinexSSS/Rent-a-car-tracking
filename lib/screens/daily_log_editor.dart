@@ -112,7 +112,10 @@ class _DailyLogEditorState extends State<DailyLogEditor> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Net for the day', style: theme.textTheme.titleMedium),
+                Expanded(
+                  child: Text('Net for the day',
+                      style: theme.textTheme.titleMedium, overflow: TextOverflow.ellipsis),
+                ),
                 Text(
                   signedMoney(net),
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -135,7 +138,10 @@ class _DailyLogEditorState extends State<DailyLogEditor> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Expanded(
+              child: Text(title,
+                  style: Theme.of(context).textTheme.titleMedium, overflow: TextOverflow.ellipsis),
+            ),
             Text(total, style: Theme.of(context).textTheme.bodyMedium),
           ],
         ),

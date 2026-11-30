@@ -1,11 +1,11 @@
 {
-    "name": "road_ledger",
-    "short_name": "road_ledger",
+    "name": "RoadLedger",
+    "short_name": "RoadLedger",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Offline-first daily accounts for a small rent-a-car business.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
