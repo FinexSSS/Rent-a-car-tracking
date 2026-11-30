@@ -72,7 +72,10 @@ class MonthlySummaryScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [Text(label), Text(value, style: const TextStyle(fontWeight: FontWeight.w600))],
+          children: [
+            Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
         ),
       );
 }

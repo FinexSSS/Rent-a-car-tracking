@@ -32,9 +32,15 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  /// Taps a text, first scrolling the screen's list if the item has not been built yet.
   Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.ensureVisible(find.text(text).last);
-    await tester.tap(find.text(text).last);
+    final finder = find.text(text);
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+    }
+    await tester.ensureVisible(finder.last);
+    await tester.pumpAndSettle();
+    await tester.tap(finder.last);
     await tester.pumpAndSettle();
   }
 

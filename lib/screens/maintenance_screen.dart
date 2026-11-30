@@ -80,7 +80,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Total'),
+            const Expanded(child: Text('Total')),
             Text(money(_total), style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
